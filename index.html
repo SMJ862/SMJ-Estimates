@@ -641,7 +641,7 @@ function buildSlipHTML(est) {
   const rowsHtml = (est.rows||[]).map(function(r) {
     const p = r.particulars || '';
     const w = r.wtAmt || '';
-    const is916  = /22\s*[Kk]\s*916\s*[Hh]allmark/i.test(p);
+    const is916  = /hallmark|\bMC\b/i.test(p);
     const isLess = /^\s*[Ll]ess\b/.test(p);
     const pCls = is916 ? 'txt-small' : isLess ? 'txt-bold-less' : '';
     const wCls = pCls;
