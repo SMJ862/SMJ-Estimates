@@ -401,6 +401,32 @@ function formatDate(d) {
 function esc(str) {
   return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
+
+// Convert each space-separated word to Title Case while leaving digits unchanged.
+// Example: "gold Swarovski TOPS 22KT" becomes "Gold Swarovski Tops 22Kt".
+function toTitleCase(value) {
+  return String(value || '').split(/(\s+)/).map(function(part) {
+    if (!part || /^\s+$/.test(part)) return part;
+    const lower = part.toLocaleLowerCase();
+    return lower.replace(/[\p{L}]/u, function(letter) {
+      return letter.toLocaleUpperCase();
+    });
+  }).join('');
+}
+
+// Format a text input as the user types without moving the caret.
+function attachTitleCase(input) {
+  input.addEventListener('input', function() {
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    const formatted = toTitleCase(input.value);
+    if (input.value !== formatted) {
+      input.value = formatted;
+      if (start !== null && end !== null) input.setSelectionRange(start, end);
+    }
+  });
+}
+
 function showToast(msg, isError) {
   const t = document.getElementById('toast');
   t.textContent = msg;
@@ -408,6 +434,9 @@ function showToast(msg, isError) {
   t.classList.add('show');
   setTimeout(()=>t.classList.remove('show'), 3000);
 }
+
+// Customer name is also automatically formatted while typing.
+attachTitleCase(document.getElementById('fName'));
 
 // ── LOAD ──
 async function loadEstimates(filter) {
@@ -440,7 +469,7 @@ function renderList(filter) {
   el.innerHTML = list.map(e => `
     <div class="table-row">
       <div class="slip-no">${esc(e.slipNo||'')}</div>
-      <div style="font-weight:500">${esc(e.customerName||'—')}</div>
+      <div style="font-weight:500">${esc(toTitleCase(e.customerName||'—'))}</div>
       <div style="color:var(--ink-soft)">${esc(e.customerPhone||'—')}</div>
       <div><span class="badge">${esc(e.date||'')}</span></div>
       <div class="actions">
@@ -498,7 +527,7 @@ function openEditModal(id) {
   document.getElementById('modalTitle').textContent = 'Edit Estimate — ' + (est.slipNo||'');
   document.getElementById('fSlipNo').value = est.slipNo || '';
   document.getElementById('fDate').value = est.date || '';
-  document.getElementById('fName').value = est.customerName || '';
+  document.getElementById('fName').value = toTitleCase(est.customerName || '');
   document.getElementById('fPhone').value = est.customerPhone || '';
   clearRows();
   var savedRows = est.rows || [];
@@ -538,12 +567,14 @@ function addRow(particulars, wtAmt) {
   tr.dataset.rid = idx;
   tr.innerHTML =
     '<td><span class="row-num"></span></td>' +
-    '<td><input class="est-input" type="text" value="' + esc(particulars||'') + '"></td>' +
-    '<td><input class="est-input" type="text" value="' + esc(wtAmt||'') + '"></td>' +
+    '<td><input class="est-input" type="text" value="' + esc(toTitleCase(particulars||'')) + '"></td>' +
+    '<td><input class="est-input" type="text" value="' + esc(toTitleCase(wtAmt||'')) + '"></td>' +
     '<td><button class="del-row-btn" title="Remove">✕</button></td>';
 
   // Enter key handler
   var inputs = tr.querySelectorAll('input');
+  attachTitleCase(inputs[0]); // Particulars
+  attachTitleCase(inputs[1]); // WT / Amt text, including units
   // Particulars input (index 0) -> move to WT/Amt on Enter
   inputs[0].addEventListener('keydown', function(e) {
     if (e.key === 'Enter') {
@@ -587,11 +618,13 @@ function getRows() {
 
 // ── SAVE ──
 document.getElementById('saveBtn').addEventListener('click', async function() {
-  const name  = document.getElementById('fName').value.trim();
+  const name  = toTitleCase(document.getElementById('fName').value.trim());
   const phone = document.getElementById('fPhone').value.trim();
   const slipNo = document.getElementById('fSlipNo').value;
   const date   = document.getElementById('fDate').value;
-  const rows   = getRows();
+  const rows   = getRows().map(function(row) {
+    return { particulars: toTitleCase(row.particulars.trim()), wtAmt: toTitleCase(row.wtAmt.trim()) };
+  });
 
   if (!name) { showToast('Please enter customer name.', true); return; }
   if (slipNo === 'Generating…') { showToast('Please wait, slip number is being generated.', true); return; }
@@ -639,8 +672,8 @@ document.getElementById('confirmDeleteBtn').addEventListener('click', async func
 // ── PRINT ──
 function buildSlipHTML(est) {
   const rowsHtml = (est.rows||[]).map(function(r) {
-    const p = r.particulars || '';
-    const w = r.wtAmt || '';
+    const p = toTitleCase(r.particulars || '');
+    const w = toTitleCase(r.wtAmt || '');
     const is916  = /hallmark|\bMC\b/i.test(p);
     const isLess = /^\s*[Ll]ess\b/.test(p);
     const pCls = is916 ? 'txt-small' : isLess ? 'txt-bold-less' : '';
@@ -655,7 +688,7 @@ function buildSlipHTML(est) {
     '<div class="slip-meta">' +
       '<div class="slip-meta-row"><b>Slip No:</b><span>'+esc(est.slipNo||'')+'</span></div>' +
       '<div class="slip-meta-row"><b>Date:</b><span>'+esc(est.date||'')+'</span></div>' +
-      '<div class="slip-meta-row"><b>Customer:</b><span>'+esc(est.customerName||'')+'</span></div>' +
+      '<div class="slip-meta-row"><b>Customer:</b><span>'+esc(toTitleCase(est.customerName||''))+'</span></div>' +
       '<div class="slip-meta-row"><b>Phone:</b><span>'+esc(est.customerPhone||'')+'</span></div>' +
     '</div>' +
     '<hr class="slip-divider">' +
